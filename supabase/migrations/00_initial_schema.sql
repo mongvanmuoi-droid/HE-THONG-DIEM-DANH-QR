@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS config (
     is_active BOOLEAN DEFAULT false,
     meeting_name TEXT,
     meeting_date DATE,
-    location TEXT
+    location TEXT,
+    require_location BOOLEAN DEFAULT false
 );
 
 -- 2. Delegates

@@ -37,7 +37,7 @@ export default function ConfigPanel() {
     if (data) {
       setConfig(data)
     } else {
-      const { data: newData } = await supabase.from('config').insert({ is_active: false, meeting_name: 'Hội nghị', location: '', meeting_time: '08:00' }).select().single()
+      const { data: newData } = await supabase.from('config').insert({ is_active: false, meeting_name: 'Hội nghị', location: '', meeting_time: '08:00', require_location: false }).select().single()
       if (newData) setConfig(newData)
     }
     setLoading(false)
@@ -61,7 +61,8 @@ export default function ConfigPanel() {
         meeting_date: config.meeting_date,
         meeting_time: config.meeting_time,
         location: config.location,
-        is_active: config.is_active
+        is_active: config.is_active,
+        require_location: config.require_location
       })
       .eq('id', config.id)
 
@@ -213,6 +214,17 @@ export default function ConfigPanel() {
             />
             <Label htmlFor="active-mode" className="font-bold">
               Trạng thái điểm danh (Bật/Tắt)
+            </Label>
+          </div>
+
+          <div className="flex items-center space-x-2 pb-4 border-b">
+            <Switch 
+              id="require-location" 
+              checked={config.require_location || false}
+              onCheckedChange={(checked) => setConfig({ ...config, require_location: checked })}
+            />
+            <Label htmlFor="require-location" className="font-bold">
+              Yêu cầu định vị khi điểm danh (Bật nếu cần chống gian lận)
             </Label>
           </div>
 

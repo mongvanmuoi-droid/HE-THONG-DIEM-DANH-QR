@@ -59,39 +59,6 @@ export default function CheckinForm() {
     }
 
     const init = async () => {
-      // 0. Kiểm tra vị trí (Geolocation)
-      try {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-          if (!navigator.geolocation) {
-            reject(new Error('Trình duyệt không hỗ trợ định vị.'))
-          }
-          navigator.geolocation.getCurrentPosition(resolve, reject, {
-            enableHighAccuracy: true,
-            timeout: 15000,
-            maximumAge: 0
-          })
-        })
-
-        const userLat = pos.coords.latitude
-        const userLon = pos.coords.longitude
-        const distance = getDistanceFromLatLonInM(userLat, userLon, HALL_LATITUDE, HALL_LONGITUDE)
-        setCurrentDistance(Math.round(distance))
-
-        if (distance > MAX_DISTANCE_METERS) {
-          setStatus('out_of_range')
-          setMessage(`Bạn đang ở cách hội trường ${Math.round(distance)}m. Vui lòng di chuyển vào phạm vi ${MAX_DISTANCE_METERS}m để điểm danh.`)
-          setLoading(false)
-          return
-        }
-      } catch (err: any) {
-        setStatus('error')
-        setMessage('Không thể xác định vị trí của bạn. Vui lòng cấp quyền truy cập vị trí (Location) để điểm danh.')
-        setLoading(false)
-        return
-      }
-
-      setStatus('idle')
-
       // 1. Fetch config FIRST
       const { data: configData } = await supabase.from('config').select('*').limit(1).single()
       if (!configData?.is_active) {
@@ -101,6 +68,41 @@ export default function CheckinForm() {
         return
       }
       setConfig(configData)
+
+      // 1.5. Kiểm tra vị trí (Geolocation) nếu được cấu hình
+      if (configData.require_location) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+            if (!navigator.geolocation) {
+              reject(new Error('Trình duyệt không hỗ trợ định vị.'))
+            }
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+              enableHighAccuracy: true,
+              timeout: 15000,
+              maximumAge: 0
+            })
+          })
+
+          const userLat = pos.coords.latitude
+          const userLon = pos.coords.longitude
+          const distance = getDistanceFromLatLonInM(userLat, userLon, HALL_LATITUDE, HALL_LONGITUDE)
+          setCurrentDistance(Math.round(distance))
+
+          if (distance > MAX_DISTANCE_METERS) {
+            setStatus('out_of_range')
+            setMessage(`Bạn đang ở cách hội trường ${Math.round(distance)}m. Vui lòng di chuyển vào phạm vi ${MAX_DISTANCE_METERS}m để điểm danh.`)
+            setLoading(false)
+            return
+          }
+        } catch (err: any) {
+          setStatus('error')
+          setMessage('Không thể xác định vị trí của bạn. Vui lòng cấp quyền truy cập vị trí (Location) để điểm danh.')
+          setLoading(false)
+          return
+        }
+      }
+
+      setStatus('idle')
 
       // 2. Check if device is locked FOR THIS MEETING
       const lockKey = `device_checked_in_${configData.meeting_date || 'default'}_${configData.meeting_time || 'default'}`

@@ -17,6 +17,7 @@ export interface Database {
           meeting_date: string | null
           meeting_time: string | null
           location: string | null
+          require_location: boolean
         }
         Insert: {
           id?: string
@@ -25,6 +26,7 @@ export interface Database {
           meeting_date?: string | null
           meeting_time?: string | null
           location?: string | null
+          require_location?: boolean
         }
         Update: {
           id?: string
@@ -33,6 +35,7 @@ export interface Database {
           meeting_date?: string | null
           meeting_time?: string | null
           location?: string | null
+          require_location?: boolean
         }
       }
       delegates: {
