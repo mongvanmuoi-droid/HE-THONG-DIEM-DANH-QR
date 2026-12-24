@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS config (
     is_active BOOLEAN DEFAULT false,
     meeting_name TEXT,
     meeting_date DATE,
+    meeting_time TEXT DEFAULT '08:00',
     location TEXT,
     require_location BOOLEAN DEFAULT false
 );
@@ -36,8 +37,8 @@ CREATE TABLE IF NOT EXISTS checkin_logs (
 );
 
 -- Insert dummy config data
-INSERT INTO config (is_active, meeting_name, meeting_date, location)
-VALUES (false, 'Hội nghị Cán bộ Công chức', '2026-08-20', 'Hội trường UBND Xã Lục Yên');
+INSERT INTO config (is_active, meeting_name, meeting_date, meeting_time, location)
+VALUES (false, 'Hội nghị Cán bộ Công chức', '2026-08-20', '08:00', 'Hội trường UBND Xã Lục Yên');
 
 -- Insert dummy seats
 INSERT INTO seats (seat_number, status, delegate_name) VALUES 

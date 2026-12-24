@@ -17,6 +17,7 @@ type Seat = Database['public']['Tables']['seats']['Row']
 
 export default function ConfigPanel() {
   const [config, setConfig] = useState<Config | null>(null)
+  const [configError, setConfigError] = useState<string | null>(null)
   const [seats, setSeats] = useState<Seat[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -33,14 +34,82 @@ export default function ConfigPanel() {
 
   const fetchConfig = async () => {
     setLoading(true)
-    const { data } = await supabase.from('config').select('*').limit(1).single()
-    if (data) {
-      setConfig(data)
-    } else {
-      const { data: newData } = await supabase.from('config').insert({ is_active: false, meeting_name: 'Hội nghị', location: '', meeting_time: '08:00', require_location: false }).select().single()
-      if (newData) setConfig(newData)
+    setConfigError(null)
+    try {
+      const { data, error: selectError } = await supabase
+        .from('config')
+        .select('*')
+        .limit(1)
+        .maybeSingle()
+
+      if (selectError) {
+        const codePart = selectError.code ? ` (mã: ${selectError.code})` : ''
+        setConfigError(`${selectError.message}${codePart}`)
+        return
+      }
+
+      if (data) {
+        setConfig(data)
+        return
+      }
+
+      const { data: newData, error: insertError } = await supabase
+        .from('config')
+        .insert({
+          is_active: false,
+          meeting_name: 'Hội nghị',
+          location: '',
+          meeting_time: '08:00',
+          require_location: false,
+        })
+        .select()
+        .single()
+
+      if (insertError) {
+        const isMissingColumn =
+          insertError.code === '42703' ||
+          insertError.code === 'PGRST204' ||
+          insertError.message?.toLowerCase().includes('column')
+
+        if (isMissingColumn) {
+          const { data: fallbackData, error: fallbackError } = await supabase
+            .from('config')
+            .insert({
+              is_active: false,
+              meeting_name: 'Hội nghị',
+              location: '',
+            })
+            .select()
+            .single()
+
+          if (fallbackError) {
+            const codePart = fallbackError.code ? ` (mã: ${fallbackError.code})` : ''
+            setConfigError(`${fallbackError.message}${codePart}`)
+            return
+          }
+
+          if (fallbackData) {
+            setConfig(fallbackData)
+            toast.warning(
+              'Đã tạo cấu hình mặc định nhưng bảng config thiếu cột mới (meeting_time/require_location). Hãy chạy file migration 01_add_config_columns.sql trên Supabase.'
+            )
+            return
+          }
+        }
+
+        const codePart = insertError.code ? ` (mã: ${insertError.code})` : ''
+        setConfigError(`${insertError.message}${codePart}`)
+        return
+      }
+
+      if (newData) {
+        setConfig(newData)
+      }
+    } catch (err: any) {
+      setConfigError(err?.message || 'Không thể kết nối tới cơ sở dữ liệu Supabase.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   const fetchSeats = async () => {
@@ -66,7 +135,7 @@ export default function ConfigPanel() {
       })
       .eq('id', config.id)
 
-    if (error) toast.error('Lỗi khi lưu cấu hình')
+    if (error) toast.error(`Lỗi khi lưu cấu hình: ${error.message}`)
     else toast.success('Đã lưu cấu hình thành công!')
     setSaving(false)
   }
@@ -196,7 +265,46 @@ export default function ConfigPanel() {
   }
 
   if (loading) return <div>Đang tải...</div>
-  if (!config) return <div>Chưa có cấu hình.</div>
+  if (!config) {
+    return (
+      <Card className="border-red-200">
+        <CardHeader className="bg-red-50 border-b border-red-100 rounded-t-xl">
+          <CardTitle className="text-red-800 flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5" /> Không thể tải cấu hình
+          </CardTitle>
+          <CardDescription className="text-red-600/80">
+            Hệ thống chưa thể đọc hoặc khởi tạo dữ liệu từ bảng <code>config</code> trên Supabase.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-6">
+          {configError && (
+            <div className="p-3 rounded-md border border-red-200 bg-red-50 text-sm text-red-800 font-mono break-words">
+              {configError}
+            </div>
+          )}
+          <div className="text-sm text-gray-700 space-y-2">
+            <p className="font-semibold">Cách kiểm tra và khắc phục nhanh:</p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>
+                <strong>Supabase bị tạm dừng (Paused):</strong> Mở Supabase Dashboard, chọn project và bấm <strong>Restore project</strong> nếu thấy trạng thái Paused.
+              </li>
+              <li>
+                <strong>Biến môi trường trên Vercel:</strong> Kiểm tra lại <code>NEXT_PUBLIC_SUPABASE_URL</code> và <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> trong Vercel Settings → Environment Variables, sau đó Redeploy.
+              </li>
+              <li>
+                <strong>Cấu trúc bảng hoặc quyền RLS:</strong> Chạy file <code>supabase/migrations/01_add_config_columns.sql</code> trong SQL Editor của Supabase và kiểm tra policy cho phép đọc/ghi bảng <code>config</code>.
+              </li>
+            </ul>
+          </div>
+        </CardContent>
+        <CardFooter>
+          <Button onClick={fetchConfig} className="bg-red-700 hover:bg-red-800 text-white">
+            Thử lại
+          </Button>
+        </CardFooter>
+      </Card>
+    )
+  }
 
   return (
     <div className="space-y-6">

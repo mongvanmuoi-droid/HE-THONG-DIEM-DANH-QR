@@ -1,0 +1,3 @@
+ALTER TABLE config
+  ADD COLUMN IF NOT EXISTS meeting_time TEXT DEFAULT '08:00',
+  ADD COLUMN IF NOT EXISTS require_location BOOLEAN DEFAULT false;
